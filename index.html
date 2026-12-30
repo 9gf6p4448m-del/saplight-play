@@ -1,0 +1,1289 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="微光的夏夜">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#071622">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <title>微光的夏夜：微紅燈影與鞘翅 · Saplight</title>
+  <style>
+    @font-face {
+      font-family: 'SpectralLocal';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpectralLocal';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --font-serif: 'SpectralLocal', 'Noto Serif TC', 'Songti TC', 'PMingLiU', Georgia, serif;
+      --font-sans: 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
+      --ink-light: #e8efe8;
+      --ink-muted: rgba(212, 228, 222, 0.74);
+      --amber: #eab464;
+      --amber-soft: rgba(234, 180, 100, 0.25);
+      --crimson: #d94c4c;
+      --glass-bg: rgba(8, 17, 24, 0.58);
+      --glass-border: rgba(182, 214, 212, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #060e16;
+      color: var(--ink-light);
+      font-family: var(--font-serif);
+      overscroll-behavior: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    /* Subtle warm crimson edge wash when Red Light is active */
+    #light-mode-tint {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.24s ease;
+      background: radial-gradient(
+        circle at 50% 48%,
+        rgba(180, 32, 28, 0) 44%,
+        rgba(145, 22, 20, 0.14) 82%,
+        rgba(96, 12, 14, 0.26) 100%
+      );
+      z-index: 3;
+    }
+    #light-mode-tint.red-mode {
+      opacity: 1;
+    }
+
+    /* Shallow-DOF macro vignette */
+    #macro-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+      background: radial-gradient(
+        circle at 50% 48%,
+        rgba(6, 14, 22, 0) 36%,
+        rgba(4, 10, 16, 0.42) 72%,
+        rgba(3, 8, 13, 0.82) 100%
+      );
+      z-index: 4;
+    }
+    #macro-vignette.active {
+      opacity: 1;
+    }
+
+    /* Camera flash overlay */
+    #snapshot-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: rgba(242, 246, 238, 0.92);
+      opacity: 0;
+      z-index: 35;
+      transition: opacity 0.35s ease-out;
+    }
+    #snapshot-flash.flash {
+      opacity: 1;
+      transition: none;
+    }
+
+    /* Night transition card */
+    #night-curtain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: #04090f;
+      opacity: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: opacity 0.6s ease;
+    }
+    #night-curtain.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #night-curtain-title {
+      font-size: 24px;
+      letter-spacing: 0.24em;
+      color: var(--ink-light);
+      text-shadow: 0 2px 14px rgba(150, 200, 210, 0.35);
+    }
+    #night-curtain-sub {
+      font-size: 14px;
+      letter-spacing: 0.14em;
+      color: var(--ink-muted);
+    }
+
+    /* Title Screen Overlay over live animated hillside clearing */
+    #title-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(48px, env(safe-area-inset-top) + 32px) 24px max(48px, env(safe-area-inset-bottom) + 32px);
+      background: radial-gradient(circle at 50% 42%, rgba(8, 22, 32, 0.15) 0%, rgba(5, 12, 20, 0.72) 100%);
+      pointer-events: auto;
+      transition: opacity 0.35s ease;
+    }
+    #title-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-header {
+      text-align: center;
+      margin-top: 6vh;
+    }
+    .title-crest {
+      font-size: 13px;
+      letter-spacing: 0.28em;
+      color: var(--amber);
+      opacity: 0.9;
+      margin-bottom: 12px;
+      text-shadow: 0 1px 8px rgba(234, 180, 100, 0.35);
+    }
+    .title-main {
+      margin: 0;
+      font-size: clamp(32px, 8.2vw, 44px);
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: #f2f6f0;
+      text-shadow: 0 4px 24px rgba(4, 12, 20, 0.85), 0 0 28px rgba(132, 198, 206, 0.24);
+    }
+    .title-sub {
+      margin: 10px 0 0;
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      color: var(--ink-muted);
+    }
+    .title-sub-en {
+      margin: 4px 0 0;
+      font-size: 11px;
+      font-style: italic;
+      letter-spacing: 0.1em;
+      color: rgba(212, 228, 222, 0.56);
+    }
+
+    .title-footer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 4vh;
+    }
+    .title-poem {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.8;
+      letter-spacing: 0.06em;
+      color: rgba(224, 238, 234, 0.86);
+      text-align: center;
+      max-width: min(92vw, 356px);
+      text-wrap: balance;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+    }
+
+    #btn-start {
+      pointer-events: auto;
+      min-width: 176px;
+      min-height: 48px;
+      padding: 12px 34px;
+      border-radius: 999px;
+      border: 1px solid rgba(234, 180, 100, 0.58);
+      background: rgba(12, 26, 34, 0.76);
+      color: #f6efe0;
+      font-family: var(--font-serif);
+      font-size: 17px;
+      letter-spacing: 0.22em;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 0 16px rgba(234, 180, 100, 0.16);
+      transition: transform 0.18s ease, background 0.25s ease, border-color 0.25s ease, opacity 0.25s ease;
+    }
+    #btn-start:active {
+      transform: scale(0.96);
+    }
+    #btn-start[data-gate="loading"] {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    /* Responsive floating virtual joystick indicator (Exploration View) */
+    #virtual-joystick {
+      position: fixed;
+      width: 112px;
+      height: 112px;
+      margin-left: -56px;
+      margin-top: -56px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(234, 180, 100, 0.36);
+      background: rgba(10, 22, 30, 0.26);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.14s ease;
+      z-index: 11;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #virtual-joystick.active {
+      opacity: 1;
+    }
+    #virtual-joystick-knob {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(240, 200, 128, 0.72) 0%, rgba(234, 180, 100, 0.28) 100%);
+      border: 1px solid rgba(246, 220, 165, 0.62);
+      box-shadow: 0 0 14px rgba(234, 180, 100, 0.32);
+    }
+
+    /* Top-Right Quiet Controls (clear of top-left host Play menu) */
+    #top-bar {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top) + 10px);
+      right: max(14px, env(safe-area-inset-right) + 12px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 16;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+    #top-bar.visible {
+      opacity: 1;
+    }
+
+    .quiet-pill {
+      pointer-events: auto;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--ink-light);
+      font-family: var(--font-serif);
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+    .quiet-pill:active {
+      transform: scale(0.95);
+    }
+    .quiet-pill.icon-only {
+      padding: 8px;
+      width: 44px;
+    }
+
+    /* Macro Back & Snapshot Buttons */
+    #btn-exit-macro {
+      position: fixed;
+      top: max(64px, env(safe-area-inset-top) + 54px);
+      left: max(14px, env(safe-area-inset-left) + 12px);
+      z-index: 16;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    #btn-exit-macro.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #btn-snapshot {
+      position: fixed;
+      top: max(64px, env(safe-area-inset-top) + 54px);
+      right: max(14px, env(safe-area-inset-right) + 12px);
+      z-index: 16;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    #btn-snapshot.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Quiet one-line field toast cleanly above bottom controls */
+    #field-toast {
+      position: fixed;
+      bottom: max(92px, env(safe-area-inset-bottom) + 86px);
+      left: 50%;
+      transform: translateX(-50%) translateY(6px);
+      max-width: min(90vw, 360px);
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: rgba(7, 15, 22, 0.84);
+      border: 1px solid rgba(234, 180, 100, 0.34);
+      color: #f0ece0;
+      font-size: 13.5px;
+      letter-spacing: 0.08em;
+      text-align: center;
+      line-height: 1.45;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 32;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: opacity 0.32s ease, transform 0.32s ease, bottom 0.3s ease;
+    }
+    #field-toast.macro-active {
+      bottom: max(180px, env(safe-area-inset-bottom) + 172px);
+    }
+    #field-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* World-Space Tree Node Markers */
+    #world-labels {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    #world-labels.active {
+      opacity: 1;
+    }
+    #world-labels.hidden {
+      opacity: 0;
+    }
+    .tree-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      min-height: 44px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(190, 228, 222, 0.28);
+      background: rgba(7, 17, 25, 0.62);
+      color: rgba(236, 246, 242, 0.92);
+      font-family: var(--font-serif);
+      font-size: 14px;
+      letter-spacing: 0.1em;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.48);
+      transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+      white-space: nowrap;
+    }
+    .tree-label .node-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(186, 220, 214, 0.65);
+      transition: background 0.25s ease, box-shadow 0.25s ease;
+    }
+    .tree-label .tree-prompt {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: rgba(196, 222, 218, 0.68);
+    }
+    .tree-label.nearby {
+      border-color: rgba(234, 180, 100, 0.78);
+      background: rgba(18, 30, 34, 0.84);
+      box-shadow: 0 0 22px rgba(234, 180, 100, 0.34), 0 4px 14px rgba(0, 0, 0, 0.52);
+      transform: translate(-50%, -50%) scale(1.06);
+    }
+    .tree-label.nearby .node-dot {
+      background: var(--amber);
+      box-shadow: 0 0 10px var(--amber);
+    }
+    .tree-label.nearby .tree-prompt {
+      color: #f4cb80;
+    }
+
+    /* Organic Golden Capture Ring around Beetle in Macro */
+    #capture-ring-wrap {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 176px;
+      height: 176px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      opacity: 0;
+      z-index: 14;
+      transition: opacity 0.3s ease;
+    }
+    #capture-ring-wrap.visible {
+      opacity: 1;
+    }
+    #capture-ring-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+      filter: drop-shadow(0 0 8px rgba(234, 180, 100, 0.45));
+    }
+    #capture-ring-track {
+      fill: none;
+      stroke: rgba(234, 180, 100, 0.22);
+      stroke-width: 3;
+    }
+    #capture-ring-progress {
+      fill: none;
+      stroke: #f0c373;
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      stroke-dasharray: 471.24;
+      stroke-dashoffset: 471.24;
+      transition: stroke 0.2s ease;
+    }
+    #capture-ring-wrap.alert #capture-ring-progress {
+      stroke: #e26448;
+    }
+    #capture-ring-wrap.alert #capture-ring-svg {
+      filter: drop-shadow(0 0 12px rgba(226, 100, 72, 0.7));
+    }
+
+    /* Subtle Macro Species Nameplate */
+    #macro-species-tag {
+      position: fixed;
+      bottom: max(96px, env(safe-area-inset-bottom) + 88px);
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(92vw, 356px);
+      padding: 8px 18px;
+      border-radius: 16px;
+      background: rgba(6, 14, 22, 0.7);
+      border: 1px solid rgba(190, 220, 214, 0.22);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 15;
+      transition: opacity 0.35s ease;
+    }
+    #macro-species-tag.visible {
+      opacity: 1;
+    }
+    #macro-species-name {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: #f4f2e8;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+    }
+    #macro-species-state {
+      margin-top: 2px;
+      font-size: 13px;
+      line-height: 1.4;
+      white-space: normal;
+      letter-spacing: 0.08em;
+      color: rgba(218, 234, 228, 0.88);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    }
+    #macro-species-state.state-alert {
+      color: #ffb074;
+    }
+    #macro-species-state.state-calm {
+      color: #9be0c8;
+    }
+    #macro-alert-bar {
+      margin: 6px auto 0;
+      width: 148px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(210, 228, 224, 0.16);
+      overflow: hidden;
+    }
+    #macro-alert-bar.hidden {
+      display: none;
+    }
+    #macro-alert-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #88c9b0 0%, #eab464 55%, #e66146 100%);
+      transition: width 0.12s linear;
+    }
+    #macro-alert-fill.calming {
+      background: linear-gradient(90deg, #74c2a8 0%, #d45b58 100%);
+    }
+
+    /* Bottom Thumb Bar: Right-thumb light button in Exploration View; centered 2 buttons in Macro View */
+    #bottom-thumb-bar {
+      position: fixed;
+      right: max(18px, env(safe-area-inset-right) + 16px);
+      left: max(18px, env(safe-area-inset-left) + 16px);
+      bottom: max(22px, env(safe-area-inset-bottom) + 16px);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 14px;
+      z-index: 17;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+    #bottom-thumb-bar.visible {
+      opacity: 1;
+    }
+    #bottom-thumb-bar.macro-layout {
+      justify-content: center;
+    }
+
+    .thumb-btn {
+      pointer-events: auto;
+      min-height: 54px;
+      padding: 12px 20px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: rgba(8, 18, 26, 0.74);
+      color: var(--ink-light);
+      font-family: var(--font-serif);
+      font-size: 15px;
+      letter-spacing: 0.12em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48);
+      transition: transform 0.14s ease, background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+      touch-action: manipulation;
+    }
+    .thumb-btn:active {
+      transform: scale(0.96);
+    }
+
+    #btn-light-toggle {
+      min-width: 112px;
+    }
+    #btn-light-toggle .light-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #eaf4ff;
+      box-shadow: 0 0 10px rgba(226, 242, 255, 0.9);
+      transition: background 0.25s ease, box-shadow 0.25s ease;
+    }
+    #btn-light-toggle.red-mode {
+      border-color: rgba(217, 76, 76, 0.55);
+      background: rgba(36, 12, 16, 0.8);
+    }
+    #btn-light-toggle.red-mode .light-dot {
+      background: #ef4d4d;
+      box-shadow: 0 0 12px rgba(239, 77, 77, 0.95);
+    }
+
+    #btn-capture-hold {
+      flex: 1;
+      max-width: 210px;
+      border-color: rgba(234, 180, 100, 0.48);
+      background: rgba(24, 22, 16, 0.76);
+      color: #f6e7c8;
+      display: none;
+    }
+    #btn-capture-hold.visible {
+      display: inline-flex;
+    }
+    #btn-capture-hold.holding {
+      border-color: rgba(242, 200, 118, 0.92);
+      background: rgba(54, 42, 20, 0.88);
+      box-shadow: 0 0 22px rgba(234, 180, 100, 0.36);
+    }
+
+    #gentle-hint {
+      position: fixed;
+      bottom: max(88px, env(safe-area-inset-bottom) + 82px);
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      color: rgba(222, 238, 234, 0.78);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.88);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+      z-index: 13;
+    }
+    #gentle-hint.visible {
+      opacity: 1;
+    }
+
+    /* 2-Slot Hand-Drawn-Style Field Journal Drawer */
+    #journal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 8, 13, 0.82);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 25;
+      opacity: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      transition: opacity 0.14s ease;
+    }
+    #journal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #journal-drawer {
+      width: min(94vw, 430px);
+      max-height: 82dvh;
+      overflow-y: auto;
+      margin-bottom: max(12px, env(safe-area-inset-bottom) + 8px);
+      padding: 22px 20px 20px;
+      border-radius: 20px;
+      background: #121817;
+      border: 1px solid rgba(214, 196, 158, 0.34);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78), inset 0 0 0 1px rgba(255, 244, 214, 0.06);
+      transform: translateY(16px);
+      transition: transform 0.16s ease;
+    }
+    #journal-backdrop.open #journal-drawer {
+      transform: translateY(0);
+    }
+
+    .journal-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 1px dashed rgba(214, 196, 158, 0.25);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    .journal-title {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: 0.16em;
+      color: #f0e6cf;
+    }
+    .journal-night {
+      font-size: 13px;
+      letter-spacing: 0.1em;
+      color: var(--amber);
+    }
+
+    .journal-slots {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .journal-slot {
+      display: flex;
+      gap: 14px;
+      padding: 13px;
+      border-radius: 14px;
+      background: rgba(255, 248, 232, 0.035);
+      border: 1px solid rgba(214, 196, 158, 0.18);
+    }
+    .journal-slot.captured {
+      border-color: rgba(234, 180, 100, 0.45);
+      background: rgba(234, 180, 100, 0.06);
+    }
+    .slot-thumb {
+      width: 78px;
+      height: 78px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      border: 1px dashed rgba(214, 196, 158, 0.3);
+      background: rgba(6, 12, 16, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .slot-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .slot-thumb svg {
+      width: 48px;
+      height: 48px;
+      opacity: 0.42;
+      stroke: #d4c49c;
+      fill: none;
+      stroke-width: 1.5;
+    }
+    .slot-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .slot-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .slot-name {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #f4ecda;
+    }
+    .slot-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.08em;
+      border: 1px solid rgba(214, 196, 158, 0.3);
+      color: rgba(226, 218, 196, 0.8);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .slot-badge.done {
+      border-color: rgba(234, 180, 100, 0.65);
+      color: var(--amber);
+      background: rgba(234, 180, 100, 0.12);
+    }
+    .slot-sci {
+      font-size: 12px;
+      color: rgba(196, 212, 206, 0.68);
+      margin-bottom: 6px;
+    }
+    .slot-note {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.55;
+      color: rgba(232, 236, 228, 0.84);
+    }
+    .journal-close-row {
+      margin-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Version & Update Controls */
+    .title-version {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: rgba(202, 224, 220, 0.56);
+    }
+    .update-banner {
+      display: none;
+      pointer-events: auto;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(234, 180, 100, 0.72);
+      background: rgba(48, 34, 14, 0.88);
+      color: #fae3b0;
+      font-family: var(--font-serif);
+      font-size: 12.5px;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+    .update-banner.visible {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #btn-journal-new-update {
+      width: 100%;
+      margin-bottom: 12px;
+    }
+    .version-btn {
+      font-size: 12px;
+      padding: 8px 12px;
+      min-height: 38px;
+      color: rgba(212, 228, 222, 0.82);
+    }
+
+    /* Pending Stipend Dot on Town Button */
+    #btn-town {
+      position: relative;
+    }
+    #town-pending-dot {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+      box-shadow: 0 0 8px var(--amber);
+      display: none;
+    }
+    #town-pending-dot.visible {
+      display: block;
+    }
+
+    /* Night Transition Ecology Summary */
+    #night-curtain-events {
+      margin-top: 12px;
+      max-width: min(86vw, 340px);
+      font-size: 13px;
+      line-height: 1.75;
+      color: rgba(226, 236, 228, 0.82);
+      text-align: center;
+      white-space: pre-line;
+      letter-spacing: 0.05em;
+    }
+
+    /* Bait Quick Button: bottom-left thumb slot during exploration, tucked below back button in macro */
+    #btn-bait-quick {
+      position: fixed;
+      bottom: max(28px, env(safe-area-inset-bottom) + 22px);
+      left: max(16px, env(safe-area-inset-left) + 14px);
+      z-index: 18;
+      min-height: 44px;
+      padding: 8px 14px;
+      font-size: 13px;
+      border-color: rgba(234, 180, 100, 0.56);
+      background: rgba(26, 20, 12, 0.86);
+      color: #f6dca4;
+      display: none;
+    }
+    #btn-bait-quick.macro-pos {
+      bottom: auto;
+      top: max(118px, env(safe-area-inset-top) + 108px);
+      left: max(14px, env(safe-area-inset-left) + 12px);
+    }
+    #btn-bait-quick.visible {
+      display: inline-flex;
+    }
+
+    .tree-label.baited {
+      border-color: rgba(234, 180, 100, 0.65);
+    }
+
+    /* Town / Terrarium / Research Drawer */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 8, 13, 0.82);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 26;
+      opacity: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      transition: opacity 0.14s ease;
+    }
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-sheet {
+      width: min(94vw, 430px);
+      max-height: 82dvh;
+      overflow-y: auto;
+      margin-bottom: max(12px, env(safe-area-inset-bottom) + 8px);
+      padding: 20px 18px 18px;
+      border-radius: 20px;
+      background: #121817;
+      border: 1px solid rgba(214, 196, 158, 0.34);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.8);
+    }
+    .town-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .town-tab {
+      pointer-events: auto;
+      min-height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(214, 196, 158, 0.2);
+      background: rgba(255, 248, 232, 0.04);
+      color: rgba(222, 232, 226, 0.78);
+      font-family: var(--font-serif);
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+    .town-tab.active {
+      border-color: rgba(234, 180, 100, 0.68);
+      background: rgba(234, 180, 100, 0.14);
+      color: #f8e3b2;
+    }
+    .panel-subnote {
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: rgba(210, 224, 218, 0.76);
+      margin-bottom: 12px;
+    }
+    .town-card, .empty-card {
+      padding: 13px;
+      border-radius: 13px;
+      background: rgba(255, 248, 232, 0.04);
+      border: 1px solid rgba(214, 196, 158, 0.2);
+      margin-bottom: 10px;
+    }
+    .empty-card, .empty-inline {
+      font-size: 13px;
+      line-height: 1.6;
+      color: rgba(210, 224, 218, 0.72);
+    }
+    .town-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .town-card-meta {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: rgba(216, 228, 222, 0.78);
+      margin-bottom: 10px;
+    }
+    .town-card-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .mini-btn {
+      pointer-events: auto;
+      min-height: 36px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(214, 196, 158, 0.34);
+      background: rgba(255, 248, 232, 0.06);
+      color: #f0e6cf;
+      font-family: var(--font-serif);
+      font-size: 12.5px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+    .mini-btn.accent {
+      border-color: rgba(234, 180, 100, 0.68);
+      background: rgba(234, 180, 100, 0.16);
+      color: #fae3b0;
+    }
+    .mini-btn.wide {
+      width: 100%;
+      margin-top: 10px;
+    }
+    .mini-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    .claim-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      padding: 5px 0;
+      border-bottom: 1px dashed rgba(214, 196, 158, 0.14);
+    }
+
+    /* Rarity & Ecology Log inside Journal */
+    .rarity-chip {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-left: 4px;
+      font-weight: 400;
+      border: 1px solid rgba(190, 218, 212, 0.25);
+      color: rgba(214, 230, 224, 0.8);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .rarity-chip.notable {
+      border-color: rgba(226, 118, 98, 0.55);
+      color: #f2a898;
+    }
+    .rarity-chip.apex {
+      border-color: rgba(234, 180, 100, 0.78);
+      color: #f8d486;
+    }
+    .slot-scar {
+      font-size: 11px;
+      color: #e6b888;
+      margin-bottom: 4px;
+    }
+    .eco-section-title {
+      margin: 16px 0 8px;
+      padding-top: 12px;
+      border-top: 1px dashed rgba(214, 196, 158, 0.22);
+      font-size: 14px;
+      letter-spacing: 0.12em;
+      color: var(--amber);
+    }
+    .eco-row {
+      display: flex;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: rgba(220, 232, 226, 0.82);
+      padding: 4px 0;
+    }
+    .eco-night {
+      flex-shrink: 0;
+      color: rgba(234, 180, 100, 0.82);
+    }
+
+    /* Capture Choice Dialog */
+    #capture-choice-backdrop {
+      align-items: center;
+    }
+    .choice-sheet {
+      width: min(88vw, 356px);
+      text-align: center;
+      margin-bottom: 0;
+    }
+    #capture-choice-title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #f6ecd6;
+      margin-bottom: 8px;
+    }
+    #capture-choice-desc {
+      margin: 0 0 16px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: rgba(220, 234, 228, 0.84);
+    }
+    .choice-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="light-mode-tint"></div>
+  <div id="macro-vignette"></div>
+  <div id="snapshot-flash"></div>
+
+  <div id="night-curtain">
+    <div id="night-curtain-title">第 2 夜</div>
+    <div id="night-curtain-sub">山嵐再起，月色微涼</div>
+    <div id="night-curtain-events"></div>
+  </div>
+
+  <div id="ui-layer">
+    <!-- Title Screen -->
+    <div id="title-screen">
+      <div class="title-header">
+        <div class="title-crest">台灣夏夜山林觀察</div>
+        <h1 class="title-main">微光的夏夜</h1>
+        <div class="title-sub">微紅燈影與鞘翅</div>
+        <div class="title-sub-en">Saplight: Red Glow &amp; Elytra</div>
+      </div>
+      <div class="title-footer">
+        <p class="title-poem">提著手電筒走過碎石小徑與木橋，<br>探訪光臘樹、老青剛櫟與溪邊樹洞的常客。</p>
+        <button id="btn-title-update" class="update-banner" type="button">有新版，點這裡更新</button>
+        <button id="btn-start" type="button" data-gate="loading">林間甦醒中…</button>
+        <div id="title-version" class="title-version">v0.2.0</div>
+      </div>
+    </div>
+
+    <!-- Floating Virtual Joystick Indicator -->
+    <div id="virtual-joystick"><div id="virtual-joystick-knob"></div></div>
+
+    <!-- Top-Right Quiet Controls -->
+    <div id="top-bar">
+      <button id="btn-next-night" class="quiet-pill" type="button" aria-label="明晚">明晚</button>
+      <button id="btn-town" class="quiet-pill" type="button" aria-label="青櫟鎮據點">
+        據點
+        <span id="town-pending-dot"></span>
+      </button>
+      <button id="btn-journal" class="quiet-pill" type="button" aria-label="野外日誌">日誌</button>
+      <button id="btn-mute" class="quiet-pill icon-only" type="button" aria-label="聲音開關">
+        <svg id="icon-sound-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="icon-sound-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Macro Exit & Snapshot Camera -->
+    <button id="btn-exit-macro" class="quiet-pill" type="button">← 返回林間</button>
+    <button id="btn-snapshot" class="quiet-pill icon-only" type="button" aria-label="拍攝生態照">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+        <circle cx="12" cy="13" r="4"></circle>
+      </svg>
+    </button>
+
+    <!-- Field Toast -->
+    <div id="field-toast" role="status" aria-live="polite"></div>
+
+    <!-- World-Space Tree Node Markers -->
+    <div id="world-labels"></div>
+
+    <!-- Organic Golden Capture Ring -->
+    <div id="capture-ring-wrap">
+      <svg id="capture-ring-svg" viewBox="0 0 160 160">
+        <circle id="capture-ring-track" cx="80" cy="80" r="75"></circle>
+        <circle id="capture-ring-progress" cx="80" cy="80" r="75"></circle>
+      </svg>
+    </div>
+
+    <!-- Macro Species Nameplate -->
+    <div id="macro-species-tag">
+      <div id="macro-species-name">斷角</div>
+      <div id="macro-species-state">正在吸食樹液</div>
+      <div id="macro-alert-bar" aria-label="甲蟲警戒度">
+        <div id="macro-alert-fill"></div>
+      </div>
+    </div>
+
+    <!-- Gentle Gesture Hint -->
+    <div id="gentle-hint">拖曳移動或點擊小徑前行 · 靠近樹木點擊觀察</div>
+
+    <!-- Quick Bait Placement Button -->
+    <button id="btn-bait-quick" class="quiet-pill" type="button">塗抹誘餌</button>
+
+    <!-- Bottom Thumb Controls -->
+    <div id="bottom-thumb-bar">
+      <button id="btn-light-toggle" class="thumb-btn" type="button">
+        <span class="light-dot"></span>
+        <span id="light-toggle-label">白光</span>
+      </button>
+      <button id="btn-capture-hold" class="thumb-btn" type="button">
+        按住輕柔捕捉
+      </button>
+    </div>
+
+    <!-- Lightweight Bait Picker Sheet (prevents blind overwrite / forced most-expensive bait) -->
+    <div id="bait-picker-backdrop" class="modal-backdrop">
+      <div class="modal-sheet choice-sheet" role="dialog" aria-label="選擇誘餌">
+        <div id="bait-picker-title" class="journal-title" style="font-size:17px;margin-bottom:6px">選擇要塗抹的誘餌</div>
+        <p id="bait-picker-desc" class="panel-subnote"></p>
+        <div id="bait-picker-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"></div>
+        <div class="journal-close-row" style="justify-content:flex-end">
+          <button id="btn-bait-picker-close" class="quiet-pill" type="button">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Capture Choice Sheet (House in Terrarium vs Leave in Wild) -->
+    <div id="capture-choice-backdrop" class="modal-backdrop">
+      <div class="modal-sheet choice-sheet" role="dialog" aria-label="捕捉後選擇">
+        <div id="capture-choice-title">輕輕捧起了甲蟲</div>
+        <p id="capture-choice-desc"></p>
+        <div class="choice-actions">
+          <button id="btn-choice-house" class="mini-btn accent wide" type="button">帶回後院飼養箱</button>
+          <button id="btn-choice-release" class="mini-btn wide" type="button">記錄並輕輕放回</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Town / Terrarium / Research / Bait Shop Drawer -->
+    <div id="town-backdrop" class="modal-backdrop">
+      <div class="modal-sheet" role="dialog" aria-label="青櫟鎮據點">
+        <div class="journal-head">
+          <h2 class="journal-title">青櫟鎮據點</h2>
+          <span id="town-stipend" class="journal-night">30 點</span>
+        </div>
+        <div class="town-tabs">
+          <button type="button" class="town-tab active" data-tab="terrarium">微飼養箱</button>
+          <button type="button" class="town-tab" data-tab="chen">小陳研究員</button>
+          <button type="button" class="town-tab" data-tab="shop">阿珠姨雜貨</button>
+        </div>
+        <div id="town-body"></div>
+        <div class="journal-close-row">
+          <span class="title-version">後院木屋 · 暖黃桌燈</span>
+          <button id="btn-town-close" class="quiet-pill" type="button">返回山林</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7-Slot Hand-Drawn-Style Field Journal Drawer + Ecology Log + Version/Update -->
+    <div id="journal-backdrop">
+      <div id="journal-drawer" role="dialog" aria-label="野外日誌">
+        <div class="journal-head">
+          <h2 class="journal-title">野外觀察日誌</h2>
+          <span id="journal-night-label" class="journal-night">第 1 夜 · 弦月</span>
+        </div>
+        <button id="btn-journal-new-update" class="update-banner" type="button">有新版，點這裡更新</button>
+        <div id="journal-slots" class="journal-slots"></div>
+        <div class="eco-section-title">林間生態動態</div>
+        <div id="journal-eco-log"></div>
+        <div class="journal-close-row">
+          <button id="btn-journal-update" class="quiet-pill version-btn" type="button">v0.2.0 · 檢查／更新</button>
+          <button id="btn-journal-close" class="quiet-pill" type="button">合上日誌</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js?v=0.2.0"></script>
+</body>
+</html>
