@@ -173,6 +173,17 @@
       pointer-events: auto;
       transition: opacity 0.35s ease;
     }
+    #title-screen.hidden,
+    #title-screen.hidden *,
+    .modal-backdrop:not(.open),
+    .modal-backdrop:not(.open) *,
+    #journal-backdrop:not(.open),
+    #journal-backdrop:not(.open) *,
+    #world-labels.hidden,
+    #world-labels.hidden * {
+      visibility: hidden;
+      pointer-events: none !important;
+    }
     #title-screen.hidden {
       opacity: 0;
       pointer-events: none;
@@ -1284,6 +1295,6 @@
     </div>
   </div>
 
-  <script type="module" src="dist/bundle.js?v=0.2.0"></script>
+  <script type="module" src="dist/bundle.js?v=0.2.1"></script>
 </body>
 </html>
