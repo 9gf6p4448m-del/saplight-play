@@ -901,6 +901,40 @@
       color: rgba(212, 228, 222, 0.82);
     }
 
+    /* Save files: opens over the title screen (30) and under the toast (32) */
+    #save-slots-backdrop {
+      z-index: 31;
+    }
+    /* Three buttons have to share one line on a 375px phone */
+    #journal-drawer .journal-close-row {
+      gap: 6px;
+    }
+    #journal-drawer .version-btn {
+      padding: 8px 10px;
+    }
+    #page-block {
+      z-index: 45;
+      align-items: center;
+    }
+    #page-block-text {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.7;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    #btn-page-block {
+      min-height: 44px;
+      margin-top: 16px;
+    }
+    .slot-card.active {
+      border-color: rgba(234, 180, 100, 0.5);
+    }
+    .slot-tag {
+      font-size: 12px;
+      color: #fae3b0;
+    }
+
     /* Pending Stipend Dot on Town Button */
     #btn-town {
       position: relative;
@@ -924,12 +958,31 @@
     #night-curtain-events {
       margin-top: 12px;
       max-width: min(86vw, 340px);
-      font-size: 13px;
+      font-size: 15px;
       line-height: 1.75;
-      color: rgba(226, 236, 228, 0.82);
+      color: rgba(226, 236, 228, 0.9);
       text-align: center;
-      white-space: pre-line;
       letter-spacing: 0.05em;
+    }
+    #night-curtain-events p {
+      margin: 0 0 14px;
+      text-wrap: balance;
+    }
+
+    /* The whole curtain takes the tap; this is the visible cue (and the keyboard target) */
+    #btn-night-continue {
+      position: absolute;
+      bottom: max(56px, env(safe-area-inset-bottom) + 40px);
+      min-height: 44px;
+      padding: 8px 20px;
+      border: 0;
+      background: none;
+      color: #f6dca4;
+      font-family: var(--font-serif);
+      font-size: 15px;
+      letter-spacing: 0.14em;
+      outline: none;
+      cursor: pointer;
     }
 
     /* Bait Quick Button: bottom-left thumb slot during exploration, tucked below back button in macro */
@@ -1170,6 +1223,15 @@
     <div id="night-curtain-title">第 2 夜</div>
     <div id="night-curtain-sub">山嵐再起，月色微涼</div>
     <div id="night-curtain-events"></div>
+    <button id="btn-night-continue" type="button" hidden>點一下繼續</button>
+  </div>
+
+  <!-- Full-screen stop while the page is replaced or another tab has the game -->
+  <div id="page-block" class="modal-backdrop">
+    <div class="modal-sheet choice-sheet" role="alertdialog" aria-labelledby="page-block-text">
+      <p id="page-block-text"></p>
+      <button id="btn-page-block" class="mini-btn accent wide" type="button" hidden></button>
+    </div>
   </div>
 
   <div id="ui-layer">
@@ -1185,6 +1247,7 @@
         <p class="title-poem">提著手電筒走過碎石小徑與木橋，<br>探訪光臘樹、老青剛櫟與溪邊樹洞的常客。</p>
         <button id="btn-title-update" class="update-banner" type="button">有新版，點這裡更新</button>
         <button id="btn-start" type="button" data-gate="loading">林間甦醒中…</button>
+        <button id="btn-title-slots" class="quiet-pill" type="button">進度檔</button>
         <div id="title-version" class="title-version">v0.2.0</div>
       </div>
     </div>
@@ -1307,6 +1370,19 @@
       </div>
     </div>
 
+    <!-- Save Files -->
+    <div id="save-slots-backdrop" class="modal-backdrop">
+      <div class="modal-sheet" role="dialog" aria-label="進度檔">
+        <div class="journal-head">
+          <h2 class="journal-title">進度檔</h2>
+        </div>
+        <div id="save-slots-list"></div>
+        <div class="journal-close-row" style="justify-content:flex-end">
+          <button id="btn-save-slots-close" class="quiet-pill" type="button">返回</button>
+        </div>
+      </div>
+    </div>
+
     <!-- 7-Slot Hand-Drawn-Style Field Journal Drawer + Ecology Log + Version/Update -->
     <div id="journal-backdrop">
       <div id="journal-drawer" role="dialog" aria-label="野外日誌">
@@ -1320,12 +1396,13 @@
         <div id="journal-eco-log"></div>
         <div class="journal-close-row">
           <button id="btn-journal-update" class="quiet-pill version-btn" type="button">v0.2.0 · 檢查／更新</button>
+          <button id="btn-journal-saves" class="quiet-pill version-btn" type="button">進度檔</button>
           <button id="btn-journal-close" class="quiet-pill" type="button">合上日誌</button>
         </div>
       </div>
     </div>
   </div>
 
-  <script type="module" src="dist/bundle.js?v=0.2.2"></script>
+  <script type="module" src="dist/bundle.js?v=0.2.3"></script>
 </body>
 </html>
